@@ -1,73 +1,96 @@
-import sys
-import os
+"""64-Maze Blitz solver.
+
+Reads up to 64 mazes and prints, for each one, the length of the
+shortest 4-direction path from S to E, or -1 when E is unreachable.
+
+The judge feeds /input/<id>.in and reads /output/<id>.out, while the
+public sample checker pipes stdin to stdout, so both interfaces are
+supported: input files win when they exist, otherwise stdin is used.
+"""
+
 import glob
+import os
+import sys
+
+WALL = 35  # ord('#')
+START = 83  # ord('S')
+TARGET = 69  # ord('E')
+
+
+def shortest_path(rows, cols):
+    """Breadth-first search over a wall-padded copy of the maze.
+
+    Padding with a one-cell wall border means neighbour lookups never
+    need bounds checks: stepping off the real maze always lands on a
+    wall. Visited cells are overwritten with WALL, so the grid itself
+    doubles as the visited set and no separate structure is needed.
+    """
+    width = cols + 2
+    border = b"#" * width
+    grid = bytearray(b"".join(
+        [border] + [b"#" + row + b"#" for row in rows] + [border]
+    ))
+    start = grid.index(START)
+    target = grid.index(TARGET)
+    grid[start] = WALL
+
+    # The neighbour checks are unrolled with local bindings: this loop
+    # is the whole cost on large open mazes, and building a 4-tuple per
+    # cell (the tidy version) measurably slows it down.
+    frontier = [start]
+    distance = 0
+    wall = WALL
+    while frontier:
+        distance += 1
+        nxt = []
+        append = nxt.append
+        for cell in frontier:
+            neighbour = cell - 1
+            if grid[neighbour] != wall:
+                if neighbour == target:
+                    return distance
+                grid[neighbour] = wall
+                append(neighbour)
+            neighbour = cell + 1
+            if grid[neighbour] != wall:
+                if neighbour == target:
+                    return distance
+                grid[neighbour] = wall
+                append(neighbour)
+            neighbour = cell - width
+            if grid[neighbour] != wall:
+                if neighbour == target:
+                    return distance
+                grid[neighbour] = wall
+                append(neighbour)
+            neighbour = cell + width
+            if grid[neighbour] != wall:
+                if neighbour == target:
+                    return distance
+                grid[neighbour] = wall
+                append(neighbour)
+        frontier = nxt
+    return -1
 
 
 def solve(data):
     tokens = data.split()
     if not tokens:
         return b""
-    t = int(tokens[0])
+    cases = int(tokens[0])
     idx = 1
-    out = []
-    for _ in range(t):
-        r = int(tokens[idx])
-        c = int(tokens[idx + 1])
+    answers = []
+    for _ in range(cases):
+        rows_count = int(tokens[idx])
+        cols = int(tokens[idx + 1])
         idx += 2
-        rows = tokens[idx:idx + r]
-        idx += r
-        w = c + 2
-        wall = b"#" * w
-        grid = bytearray(b"".join([wall] + [b"#" + row + b"#" for row in rows] + [wall]))
-        start = grid.index(83)  # 'S'
-        target = grid.index(69)  # 'E'
-        grid[start] = 35  # mark visited as wall
-        frontier = [start]
-        dist = 0
-        answer = -1
-        while frontier and answer < 0:
-            dist += 1
-            nxt = []
-            append = nxt.append
-            for x in frontier:
-                y = x - 1
-                if grid[y] != 35:
-                    if y == target:
-                        answer = dist
-                        break
-                    grid[y] = 35
-                    append(y)
-                y = x + 1
-                if grid[y] != 35:
-                    if y == target:
-                        answer = dist
-                        break
-                    grid[y] = 35
-                    append(y)
-                y = x - w
-                if grid[y] != 35:
-                    if y == target:
-                        answer = dist
-                        break
-                    grid[y] = 35
-                    append(y)
-                y = x + w
-                if grid[y] != 35:
-                    if y == target:
-                        answer = dist
-                        break
-                    grid[y] = 35
-                    append(y)
-            frontier = nxt
-        out.append(str(answer))
-    return ("\n".join(out) + "\n").encode()
+        rows = tokens[idx:idx + rows_count]
+        idx += rows_count
+        answers.append(str(shortest_path(rows, cols)))
+    return ("\n".join(answers) + "\n").encode()
 
 
 def main():
-    # Brief mentions /input/<id>.in -> /output/<id>.out, while the public
-    # sample checker pipes stdin -> stdout. Support both: if input files
-    # exist, write output files (and echo a single file's result to stdout);
-    # otherwise read stdin and write stdout.
     files = sorted(glob.glob("/input/*.in")) if os.path.isdir("/input") else []
     if files:
         os.makedirs("/output", exist_ok=True)
